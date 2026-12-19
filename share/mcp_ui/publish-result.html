@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Публикация создана</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<h1>Публикация создана</h1>
+<div id="details" aria-live="polite"><p class="muted">Ожидание результата…</p></div>
+<p id="error" class="error" role="status"></p>
+<div id="result"></div>
+<div id="copy-source" class="visually-hidden"></div>
+<script>{{BRIDGE}}</script>
+<script>
+const details = document.getElementById("details");
+const result = document.getElementById("result");
+const error = document.getElementById("error");
+let current = null;
+
+function line(label, value) {
+  const row = document.createElement("p");
+  const strong = document.createElement("strong");
+  strong.textContent = label + ": ";
+  row.append(strong, document.createTextNode(value));
+  return row;
+}
+
+function show(data) {
+  current = data;
+  details.replaceChildren();
+  result.replaceChildren();
+  if (!data || !data.ok) {
+    error.textContent = describeError(data);
+    return;
+  }
+  error.textContent = "";
+  details.append(
+    line("Название", data.title || "—"),
+    line("Основной файл", data.main_file || "—")
+  );
+  const box = document.createElement("div");
+  box.className = "link-box";
+  const link = document.createElement("a");
+  link.href = data.url;
+  link.rel = "noopener noreferrer";
+  link.target = "_blank";
+  link.textContent = data.url;
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "primary";
+  copy.textContent = "Скопировать";
+  copy.addEventListener("click", () => copyText(data.url, copy));
+  const renew = document.createElement("button");
+  renew.type = "button";
+  renew.textContent = "Продлить";
+  renew.addEventListener("click", async () => {
+    try {
+      const answer = parseResult(await callTool("reissue", { id: data.id }));
+      if (!answer.ok) { error.textContent = describeError(answer); return; }
+      const extra = document.createElement("p");
+      extra.className = "notice";
+      extra.textContent = "Новая ссылка: " + answer.url + " (прежняя живёт по своему сроку)";
+      result.append(extra);
+    } catch (failure) {
+      error.textContent = "Продление недоступно.";
+    }
+  });
+  box.append(link, copy, renew);
+  details.append(
+    box,
+    line("Доступ до", formatDate(data.active_until)),
+    line("Хранение до", formatDate(data.retention_until))
+  );
+}
+
+window.onShareResult = show;
+document.addEventListener("DOMContentLoaded", () => {
+  if (current) show(current);
+});
+</script>
+</body>
+</html>

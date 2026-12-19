@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Выгрузки share.example.org</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<h1>Текущие выгрузки</h1>
+<p class="muted">Состояние, сроки и число ссылок. Ключи ссылок не показываются.</p>
+<p><button id="refresh" class="primary" type="button">Обновить</button></p>
+<table>
+  <caption class="visually-hidden">Список выгрузок</caption>
+  <thead>
+    <tr><th scope="col">Название</th><th scope="col">Состояние</th><th scope="col">Доступ до</th><th scope="col">Хранение до</th><th scope="col">Ссылок</th><th scope="col">Действия</th></tr>
+  </thead>
+  <tbody id="rows">
+    <tr><td colspan="6" class="muted">Загрузка…</td></tr>
+  </tbody>
+</table>
+<div id="result" aria-live="polite"></div>
+<p id="error" class="error" role="status"></p>
+<div id="copy-source" class="visually-hidden"></div>
+<script>{{BRIDGE}}</script>
+<script>
+const rows = document.getElementById("rows");
+const result = document.getElementById("result");
+const error = document.getElementById("error");
+
+const STATE_LABEL = { active: "активна", expired: "истекла", closed: "закрыта" };
+
+function cell(text, className) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  if (className) td.className = className;
+  return td;
+}
+
+function actionButton(label, className, handler) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.className = className || "";
+  button.addEventListener("click", handler);
+  return button;
+}
+
+function showLink(data) {
+  result.replaceChildren();
+  if (!data || !data.ok) {
+    error.textContent = describeError(data);
+    return;
+  }
+  error.textContent = "";
+  const box = document.createElement("div");
+  box.className = "link-box";
+  const link = document.createElement("a");
+  link.href = data.url;
+  link.rel = "noopener noreferrer";
+  link.target = "_blank";
+  link.textContent = data.url;
+  const copy = actionButton("Скопировать", "primary", () => copyText(data.url, copy));
+  box.append(link, copy);
+  const dates = document.createElement("p");
+  dates.className = "muted";
+  dates.textContent = "Доступ до " + formatDate(data.active_until) + ", хранение до " + formatDate(data.retention_until);
+  const note = document.createElement("p");
+  note.className = "notice";
+  note.textContent = "Прежние ссылки живут по своим срокам.";
+  result.append(box, dates, note);
+}
+
+async function refresh() {
+  error.textContent = "";
+  try {
+    const data = parseResult(await callTool("list", {}));
+    if (!data.ok) { error.textContent = describeError(data); return; }
+    render(data.publications || []);
+  } catch (failure) {
+    error.textContent = "Список недоступен. Попробуйте ещё раз.";
+  }
+}
+
+function render(publications) {
+  rows.replaceChildren();
+  if (!publications.length) {
+    const row = document.createElement("tr");
+    row.append(cell("Публикаций пока нет", "muted"));
+    row.firstChild.colSpan = 6;
+    rows.append(row);
+    return;
+  }
+  for (const item of publications) {
+    const row = document.createElement("tr");
+    row.append(cell(item.title || "—"));
+    row.append(cell(STATE_LABEL[item.state] || item.state, "state state-" + item.state));
+    row.append(cell(formatDate(item.active_until)));
+    row.append(cell(formatDate(item.retention_until)));
+    row.append(cell(String(item.links)));
+    const actions = document.createElement("td");
+    actions.append(
+      actionButton("Продлить", "primary", () => renew(item.id)),
+      actionButton("Отозвать", "danger", () => revoke(item.id, item.title))
+    );
+    row.append(actions);
+    rows.append(row);
+  }
+}
+
+async function renew(id) {
+  error.textContent = "";
+  try {
+    const data = parseResult(await callTool("reissue", { id }));
+    showLink(data);
+    refresh();
+  } catch (failure) {
+    error.textContent = "Не удалось продлить: нет прав или связь потеряна.";
+  }
+}
+
+async function revoke(id, title) {
+  const confirmed = window.confirm("Закрыть все ссылки публикации «" + (title || id) + "»? Доступ прекратится сразу.");
+  if (!confirmed) return;
+  error.textContent = "";
+  try {
+    const data = parseResult(await callTool("revoke", { id }));
+    if (!data.ok) error.textContent = describeError(data);
+    result.replaceChildren();
+    refresh();
+  } catch (failure) {
+    error.textContent = "Не удалось отозвать: нет прав или связь потеряна.";
+  }
+}
+
+window.onShareResult = function (data) {
+  if (data && Array.isArray(data.publications)) render(data.publications);
+};
+
+document.getElementById("refresh").addEventListener("click", refresh);
+refresh();
+</script>
+</body>
+</html>

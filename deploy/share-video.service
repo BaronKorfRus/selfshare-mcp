@@ -1,0 +1,34 @@
+[Unit]
+Description=Share private video provider
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=share-video
+Group=share-video
+WorkingDirectory=/opt/share-video
+EnvironmentFile=/etc/share-video.conf
+LoadCredentialEncrypted=share-kinescope-write:/etc/credstore.encrypted/share-kinescope-write.cred
+ExecStart=/usr/bin/python3 -B -m share.video_provider
+RuntimeDirectory=share-video
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=restart
+StateDirectory=share-video
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

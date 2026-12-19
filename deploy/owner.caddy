@@ -1,0 +1,26 @@
+# Append to the share site only when the MCP owner handler is enabled.
+owner.share.example.org {
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        Referrer-Policy "no-referrer"
+        Cache-Control "no-store"
+        X-Robots-Tag "noindex"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+    }
+    @dashboard path / /login /assets/* /api/*
+    handle @dashboard {
+        request_body {
+            max_size 61MiB
+        }
+        reverse_proxy selfshare-mcp:8765 {
+            header_up Host owner.share.example.org
+            header_up X-Share-Client-IP {remote_host}
+            header_up -Authorization
+        }
+    }
+    handle {
+        respond 404
+    }
+}

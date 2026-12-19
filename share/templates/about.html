@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="{{ canonical }}">
+  {{ social_tags }}
+  <title>SelfShare MCP · Шаринг проектов и файлов через MCP</title>
+  <link rel="icon" href="/favicon.ico?v=1" type="image/x-icon">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f8f8f4;color:#14253b;font:17px/1.55 system-ui,sans-serif}
+    main,header,footer{width:min(1240px,91%);margin:auto}
+    header,footer,nav,.actions{display:flex;align-items:center;justify-content:space-between;gap:22px;flex-wrap:wrap}
+    header,footer{padding:24px 0;border-bottom:1px solid #d5dadf}
+    footer{border-top:1px solid #d5dadf;border-bottom:0;font-size:14px}
+    .brand{letter-spacing:-.05em;font-size:22px;white-space:nowrap}
+    .brand i{font-style:normal;background:#284fff;color:white;border-radius:10px;padding:4px 10px;margin-right:8px}
+    a{color:#244ce2;text-underline-offset:4px}
+    a:hover{color:#962e07}
+    nav a{font-size:15px;text-decoration:none;color:inherit}
+    .hero{display:grid;grid-template-columns:42% 54%;gap:4%;align-items:center;padding:clamp(54px,7vw,100px) 0}
+    h1,h2,h3{letter-spacing:-.05em;line-height:1.09;margin:0;text-wrap:balance}
+    h1{font-size:clamp(40px,4.6vw,65px)}
+    em{color:#284fff;font-style:normal}
+    p{color:#45546a;margin:16px 0 0;text-wrap:pretty}
+    .hero p{max-width:490px;font-size:clamp(17px,1.4vw,20px)}
+    .actions{margin-top:28px;justify-content:start;font-size:16px}
+    .btn{display:inline-block;text-decoration:none;background:#284fff;color:white;padding:13px 20px;border-radius:12px;font-weight:600}
+    .btn:hover{background:#102eaf;color:white}
+    figure{margin:0;min-width:0}
+    .screen{display:block;padding:4%;background:#dce6ff;border-radius:21px;cursor:zoom-in}
+    .screen:hover{background:#cad9ff}
+    .screen img{display:block;width:100%;height:auto;border-radius:10px;box-shadow:0 6px 20px #2543821a}
+    figcaption{font-size:14px;color:#52637c;margin-top:12px}
+    code{font:14px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+    h2{font-size:clamp(32px,3.8vw,48px)}
+    h3{font-size:25px;margin-bottom:12px}
+    section{border-top:1px solid #d5dadf;padding:clamp(36px,5vw,68px) 0}
+    .pair,.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:32px}
+    .steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+    article{padding:clamp(20px,2.1vw,32px);border-radius:18px;background:white}
+    article span{display:block;margin-bottom:24px;color:#284fff;font:600 14px monospace}
+    .pair figure:nth-child(even) a{background:#d6eee7}
+    .pair figure:nth-child(even) a:hover{background:#c2e4da}
+    .intro,#install{max-width:800px}
+    li{margin:14px 0}
+    ol{padding-left:22px}
+    @media(max-width:900px){
+      .hero,.steps,.pair{grid-template-columns:1fr;gap:26px}
+      .hero p{max-width:630px}
+      .hero{padding:44px 0}
+      h1{font-size:clamp(37px,7.7vw,58px)}
+      .brand{font-size:18px}
+      nav a{font-size:14px}
+      nav a:first-child{display:none}
+      article span{margin-bottom:16px}
+      header,.actions{gap:12px}
+      .actions{font-size:15px}
+      .btn{padding:12px 16px}
+      .screen{border-radius:13px}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <b class="brand"><i>↗</i>SelfShare MCP</b>
+  <nav><a href="#cabinet">Кабинет</a><a href="#install">Установка ↓</a></nav>
+</header>
+<main>
+  <div class="hero">
+    <div>
+      <h1>Шаринг проектов и файлов <em>через MCP</em></h1>
+      <p>Попросите ИИ-агента поделиться сайтом, отчётом или записью экрана. Через MCP он опубликует материал и вернёт короткую ссылку на вашем домене.</p>
+      <p>Файлы остаются на вашем сервере. В кабинете можно загрузить проект вручную, посмотреть статистику и закрыть доступ.</p>
+      <div class="actions">
+        {% if repo %}<a class="btn" href="{{ repo }}">Открыть на GitHub ↗</a>{% else %}<a class="btn" href="#install">Как установить</a>{% endif %}
+        <a href="#cabinet">Скриншоты ↓</a>
+      </div>
+    </div>
+    <figure>
+      <a class="screen" href="/about/catalog.webp" target="_blank" rel="noopener noreferrer">
+        <img src="/about/catalog.webp" width="1944" height="1260" alt="Увеличить скриншот списка публикаций со статусами, сроками доступа, размерами файлов и числом входов">
+      </a>
+      <figcaption>Кабинет владельца · Пример на демонстрационных данных</figcaption>
+    </figure>
+  </div>
+  <section>
+    <h2>От просьбы агенту до ссылки</h2>
+    <div class="steps">
+      <article><span>01 / Публикация</span><h3>«Поделись папкой с прототипом»</h3><p>Агент с правом публикации отправит папку на сервер. Статический сайт с index.html откроется в браузере без JavaScript.</p></article>
+      <article><span>02 / Доступ</span><h3>«Сколько действует ссылка?»</h3><p>По умолчанию 30 дней. Получателю не нужен аккаунт. После закрытия ссылки файлы хранятся ещё 30 дней на случай продления.</p></article>
+      <article><span>03 / Обновление</span><h3>«Обнови сайт по той же ссылке»</h3><p>Если дать агенту право на замену файлов, он обновит публикацию. Команде не придётся искать новую ссылку.</p></article>
+    </div>
+  </section>
+  <section id="cabinet">
+    <h2>Как выглядит кабинет</h2>
+    <p class="intro">В списке удобно сравнивать сроки и размеры файлов, а на плитках — искать проект по обложке. Нажмите на скриншот, чтобы увеличить его.</p>
+    <div class="pair">
+      <figure><h3>Публикации плитками</h3>
+        <a class="screen" href="/about/tiles.webp" target="_blank" rel="noopener noreferrer">
+          <img loading="lazy" src="/about/tiles.webp" width="1944" height="1260" alt="Увеличить скриншот плиток с обложками проектов и действиями для каждой публикации">
+        </a>
+        <figcaption>Для сайта берём обложку или снимок первого экрана, для PDF — первую страницу. Эту же миниатюру увидят в Telegram.</figcaption>
+      </figure>
+      <figure><h3>Видеотека</h3>
+        <a class="screen" href="/about/videos.webp" target="_blank" rel="noopener noreferrer">
+          <img loading="lazy" src="/about/videos.webp" width="1944" height="1260" alt="Раздел Видео с обложками Kinescope, длительностью и реакциями">
+        </a>
+        <figcaption>Нажмите на обложку, чтобы посмотреть запись. Владелец может открыть ролик без учёта просмотра в статистике Share.</figcaption>
+      </figure>
+      <figure><h3>Загрузка из браузера</h3>
+        <a class="screen" href="/about/upload.webp" target="_blank" rel="noopener noreferrer">
+          <img loading="lazy" src="/about/upload.webp" width="1944" height="1260" alt="Форма новой публикации с выбором файла или папки сайта">
+        </a>
+        <figcaption>Если проект уже на компьютере, выберите файл, архив или папку сайта прямо в кабинете.</figcaption>
+      </figure>
+      <figure><h3>Статистика по дням</h3>
+        <a class="screen" href="/about/stats.webp" target="_blank" rel="noopener noreferrer">
+          <img loading="lazy" src="/about/stats.webp" width="1944" height="1260" alt="Увеличить скриншот графика посещений и распределения входов по типам файлов">
+        </a>
+        <figcaption>Входы за 7, 14 или 30 дней по всем публикациям и по отдельным ссылкам.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section>
+    <h2>Вы выбираете, где хранить материалы</h2>
+    <div class="pair">
+      <article><h3>Проекты и файлы</h3><p>SelfShare можно развернуть на своём VPS. Файлы хранятся на его диске в отдельном томе Docker. Можно подключить другой диск или доработать код для своего хранилища.</p></article>
+      <article><h3>Видео</h3><p>Для видео есть отдельная интеграция с <a href="https://kinescope.io/">Kinescope</a>. Ролики можно отправлять через MCP, из раздела «Видео» или через локальный адаптер для <a href="https://github.com/sw33tLie/macshot">MacShot</a> на macOS. Записи идут напрямую в Kinescope. Для своего видеохостинга можно адаптировать загрузку и плеер.</p></article>
+    </div>
+  </section>
+  <section id="install">
+    <h2>Как запустить у себя</h2>
+    <ol>
+      <li>Подготовьте домен и сервер с Docker Compose и Caddy для HTTPS.</li>
+      <li>Настройте хранилище и запустите SelfShare. Видео подключается отдельно.</li>
+      <li>Выпустите для агента токен с правом публикации. В настройках MCP укажите <code>https://share.example.org/mcp</code>, подставив свой домен.</li>
+    </ol>
+    {% if repo %}<a class="btn" href="{{ repo }}#readme">Инструкция на GitHub ↗</a>{% endif %}
+  </section>
+</main>
+<footer>SelfShare MCP <span>Лицензия MIT</span></footer>
+</body></html>

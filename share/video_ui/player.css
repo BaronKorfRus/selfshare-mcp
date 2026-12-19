@@ -1,0 +1,145 @@
+body {
+  margin: 0;
+  background: #f4f7fc;
+  color: #17233c;
+  font:
+    16px/1.45 system-ui,
+    sans-serif;
+}
+main {
+  width: min(100% - 32px, 1040px);
+  margin: clamp(20px, 5vh, 60px) auto;
+}
+header,
+.caption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  font-weight: 750;
+  font-size: 23px;
+  margin-bottom: 24px;
+  letter-spacing: -0.7px;
+}
+header span {
+  background: #315ff3;
+  color: white;
+  padding: 8px 11px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+#stage {
+  aspect-ratio: 16/9;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at top, #263965, #111a31);
+  color: white;
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 12px 30px #15233f16;
+}
+#waiting {
+  text-align: center;
+  padding: 12px;
+}
+strong,
+h1 {
+  font-size: clamp(18px, 3vw, 26px);
+  letter-spacing: -0.4px;
+}
+p {
+  margin: 6px 0;
+  font-size: 14px;
+}
+#waiting p {
+  color: #c3d0eb;
+}
+.spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid #53688f;
+  border-top-color: white;
+  margin: 0 auto 15px;
+  border-radius: 50%;
+  animation: turn 1.2s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  min-width: 0;
+}
+.caption {
+  justify-content: space-between;
+  margin: 20px 0;
+}
+h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+button,
+input {
+  font: inherit;
+  padding: 10px 16px;
+  border: 1px solid #d6deed;
+  border-radius: 12px;
+  background: white;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+  color: #254bc8;
+}
+#heart {
+  color: #c11c50;
+  border-radius: 40px;
+  white-space: nowrap;
+}
+#heart[aria-pressed="true"] {
+  background: #ffedf1;
+  border-color: #ffc4d4;
+}
+svg {
+  width: 21px;
+  vertical-align: -4px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  fill: none;
+  margin-right: 8px;
+}
+[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+input {
+  display: block;
+  margin: 8px 0 16px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+header { flex-wrap: wrap; }
+header #selfshare-about {
+  position: static!important;
+  margin-left: auto!important;
+}
+@media (max-width: 368px) {
+  header { gap: 6px; font-size: 17px; }
+  header span { padding: 6px; font-size: 12px; }
+}
+body.embedded {background:transparent}
+.embedded main {width:100%;margin:0}
+.embedded header,.embedded h1 {display:none}
+.embedded #stage {border-radius:0;box-shadow:none}
+.embedded .caption {margin:8px 10px;justify-content:flex-end}
+.embedded #heart {padding:6px 12px}
+.embedded #info {position:absolute;bottom:5px;left:8px;max-width:70%;font-size:12px}

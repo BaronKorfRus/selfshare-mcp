@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.ico">
+  <title>{% if mode == "form" %}Запросить доступ{% else %}Публикация закрыта{% endif %}</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 2rem 1rem; }
+    main { max-width: 32rem; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 1rem; }
+    p { line-height: 1.5; }
+    form { display: grid; gap: .75rem; margin-top: 1.5rem; }
+    label { font-weight: 600; }
+    input[type="text"] { font: inherit; padding: .6rem .7rem; border: 1px solid #888; border-radius: .5rem; }
+    button { font: inherit; padding: .65rem 1rem; border: 0; border-radius: .5rem; background: #2563eb; color: #fff; cursor: pointer; }
+    .error { color: #b91c1c; }
+    .hint { color: #666; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    {% if mode == "form" %}
+      <h1>Запросить доступ</h1>
+      <p>Срок действия ссылки на публикацию{% if title %} «{{ title }}»{% endif %} истёк.</p>
+      <p>Оставьте свой ТГ ник, и владелец сможет прислать новую ссылку.</p>
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      <form method="post" action="{{ url_for('request_access', key=key) }}">
+        <label for="username">ТГ ник</label>
+        <input id="username" name="username" type="text" placeholder="@username" autocomplete="off" required>
+        <button type="submit">Запросить повторный доступ</button>
+      </form>
+      <p class="hint">Ник считается контактным адресом, который вы указали сами. Владение аккаунтом не проверяется.</p>
+    {% elif mode == "requested" %}
+      <h1>Запрос отправлен</h1>
+      <p>Владелец получит уведомление и сможет прислать новую ссылку.</p>
+      <p class="hint">Новая ссылка не создаётся автоматически. Старая ссылка остаётся закрытой.</p>
+    {% else %}
+      <h1>Публикация закрыта</h1>
+      <p>Эта ссылка больше не открывает материалы.</p>
+    {% endif %}
+  </main>
+</body>
+</html>

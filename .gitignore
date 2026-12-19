@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Data and secrets
+/data/
+/storage/
+*.sqlite
+*.sqlite3
+*.db
+.env
+.env.*
+!.env.example
+
+# Superpowers scratch
+.superpowers/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local launchers, private overrides, credentials and database journals
+/share-mcp*.sh
+/.mcp.json
+/.local/
+/secrets/
+*.pem
+*.p12
+*.key
+*.cred
+*.sqlite*
+*.db-*
+*.log
+*.bundle

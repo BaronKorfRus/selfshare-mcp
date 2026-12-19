@@ -1,0 +1,15 @@
+#selfshare-about,#selfshare-about>*{all:initial!important;box-sizing:border-box!important}
+#selfshare-about{position:fixed!important;right:12px!important;bottom:12px!important;
+z-index:2147483647!important;display:flex!important;align-items:center!important;
+background:#17233cf5!important;border-radius:20px!important;box-shadow:0 2px 12px #11224424!important}
+#selfshare-about>a{font:600 13px/36px system-ui!important;color:white!important;
+padding:0 4px 0 15px!important;cursor:pointer!important}
+#selfshare-about>input{appearance:none!important;width:36px!important;height:36px!important;
+cursor:pointer!important;background:
+linear-gradient(45deg,transparent 44%,white 45% 55%,transparent 56%) center/10px 10px no-repeat,
+linear-gradient(-45deg,transparent 44%,white 45% 55%,transparent 56%) center/10px 10px no-repeat!important}
+#selfshare-about>*:hover{opacity:.76!important}
+#selfshare-about>*:focus-visible{outline:2px solid #659cff!important;border-radius:16px!important}
+#selfshare-about:has(input:checked){display:none!important}
+#selfshare-about::before,#selfshare-about::after,#selfshare-about>*::before,#selfshare-about>*::after{content:none!important}
+@media print{#selfshare-about{display:none!important}}

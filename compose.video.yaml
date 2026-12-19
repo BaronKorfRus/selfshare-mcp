@@ -1,0 +1,18 @@
+# Opt-in overlay. Start share-video.service before mounting these directories.
+services:
+  web:
+    environment:
+      SHARE_VIDEO_PUBLIC: ${SHARE_VIDEO_PUBLIC:-0}
+  mcp:
+    environment:
+      SHARE_VIDEO_ENABLED: ${SHARE_VIDEO_ENABLED:-0}
+      SHARE_VIDEO_BROWSER: ${SHARE_VIDEO_BROWSER:-0}
+    group_add: ["${SHARE_VIDEO_GID:?Set broker group ID}"]
+    volumes:
+      - /run/share-video:/run/share-video:ro
+  worker:
+    environment:
+      SHARE_VIDEO_ENABLED: ${SHARE_VIDEO_ENABLED:-0}
+    group_add: ["${SHARE_VIDEO_GID:?Set broker group ID}"]
+    volumes:
+      - /run/share-video/status:/run/share-video/status:ro

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ссылка продлена</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<h1>Ссылка продлена</h1>
+<div id="details" aria-live="polite"><p class="muted">Ожидание результата…</p></div>
+<p id="error" class="error" role="status"></p>
+<div id="copy-source" class="visually-hidden"></div>
+<script>{{BRIDGE}}</script>
+<script>
+const details = document.getElementById("details");
+const error = document.getElementById("error");
+
+function show(data) {
+  details.replaceChildren();
+  if (!data || !data.ok) {
+    error.textContent = describeError(data);
+    return;
+  }
+  error.textContent = "";
+  const box = document.createElement("div");
+  box.className = "link-box";
+  const link = document.createElement("a");
+  link.href = data.url;
+  link.rel = "noopener noreferrer";
+  link.target = "_blank";
+  link.textContent = data.url;
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "primary";
+  copy.textContent = "Скопировать";
+  copy.addEventListener("click", () => copyText(data.url, copy));
+  box.append(link, copy);
+
+  const active = document.createElement("p");
+  active.textContent = "Доступ до " + formatDate(data.active_until);
+  const retention = document.createElement("p");
+  retention.textContent = "Хранение до " + formatDate(data.retention_until);
+  const note = document.createElement("p");
+  note.className = "notice";
+  note.textContent = "Это дополнительная ссылка. Прежние ссылки не продлены и закроются по своим срокам.";
+  details.append(box, active, retention, note);
+}
+
+window.onShareResult = show;
+</script>
+</body>
+</html>

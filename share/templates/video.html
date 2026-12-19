@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="/favicon.ico?v=1" type="image/x-icon" />
+    {{ social_tags }}
+  <title>{{ title }} · Share</title>
+    {% if not embedded %}<link rel="stylesheet" href="/video-ui/project.css" />{% endif %}
+    <link rel="stylesheet" href="/video-ui/player.css?v=2" />
+    <script defer src="/video-ui/player.js"></script>
+  </head>
+  <body class="{{ 'embedded' if embedded else 'standalone' }}" data-state="{{ state }}">
+    <main>
+      <header><span>▶</span> Share{% if not embedded %}{% include "project_badge.html" %}{% endif %}</header>
+      <section id="stage">
+        <div id="waiting" role="status">
+          <div class="spinner"></div>
+          <strong>Готовим видео</strong>
+          <p>Плеер появится здесь автоматически.</p>
+        </div>
+      </section>
+      <div class="caption">
+        <h1>{{ title }}</h1>
+        <button hidden id="heart" aria-label="Нравится" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 21 3 12C-3 5 6-2 12 5 18-2 27 5 21 12Z" /></svg
+          ><span></span>
+        </button>
+      </div>
+      <form hidden>
+        <label
+          >Контакт для ответа<input
+            name="contact"
+            maxlength="100"
+            required
+            autocomplete="off" /></label
+        ><button>Запросить доступ</button>
+      </form>
+      <p id="info" role="status"></p>
+      <noscript>Включите JavaScript для просмотра.</noscript>
+    </main>
+  </body>
+</html>

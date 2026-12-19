@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Share · Вход владельца</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f8fe;color:#172038;display:grid;place-items:center;min-height:100dvh;margin:0;font:16px/1.55 system-ui,sans-serif}
+main{width:min(420px,92vw);background:white;box-shadow:0 12px 60px #293e7810;border:1px solid #e6e9f0;padding:36px;border-radius:22px}
+p{color:#58657d}b{color:#315ff3;font-size:21px}h1{font-size:26px;margin:26px 0 0;letter-spacing:-.7px}button{background:#315ff3;color:white;font:600 16px system-ui;border:none;border-radius:11px;width:100%;padding:14px;cursor:pointer;margin-top:8px}button:disabled{opacity:.55}
+</style>
+<main><b>Share</b><h1>Вход в кабинет</h1>
+<p role="status">Браузер запомнит вход на 14 дней. Продолжайте только на своём устройстве.</p>
+<noscript>Для входа нужен JavaScript.</noscript>
+<button disabled>Войти</button></main>
+<script nonce="NONCE">
+(() => {
+  let secret = location.hash.slice(1);
+  history.replaceState(null, '', './login');
+  const message = document.querySelector('p');
+  const button = document.querySelector('button');
+  if (!/^[\w-]{43}$/.test(secret)) {
+    message.textContent = 'Запросите новую ссылку на вход через MCP.';
+    return;
+  }
+  button.disabled = false;
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const result = await fetch('./api/login', {
+        method: 'POST', headers: {'Content-Type':'application/json','X-Share-Owner':'1'},
+        body: JSON.stringify({secret}), redirect:'error'
+      });
+      secret = '';
+      if (result.ok) location.replace('./');
+      else message.textContent = (await result.json()).error;
+    } catch {
+      message.textContent = 'Не удалось войти. Запросите новую ссылку через MCP.';
+    }
+  };
+})();
+</script></html>

@@ -1,0 +1,174 @@
+name: selfshare
+
+x-isolation: &isolation
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 64
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+
+# Explicit allowlists. Never pass the entire .env into a container.
+x-store: &store
+  SHARE_DATA_DIR: /data
+  SHARE_PUBLIC_BASE_URL: ${SHARE_PUBLIC_BASE_URL:-https://share.example.org}
+  SHARE_MAX_TOTAL_BYTES: ${SHARE_MAX_TOTAL_BYTES:-52428800}
+  SHARE_MAX_FILES: ${SHARE_MAX_FILES:-1000}
+  SHARE_LINK_DAYS: ${SHARE_LINK_DAYS:-30}
+  SHARE_RETENTION_DAYS: ${SHARE_RETENTION_DAYS:-30}
+
+services:
+  web:
+    <<: *isolation
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    build: .
+    image: selfshare:local
+    container_name: selfshare
+    restart: unless-stopped
+    environment:
+      <<: *store
+      SHARE_OWNER_ENABLED: ${SHARE_OWNER_ENABLED:-false}
+      SHARE_OWNER_MODE: ${SHARE_OWNER_MODE:-shared}
+      SHARE_PROJECT_URL: ${SHARE_PROJECT_URL:-}
+      HEALTHZ_TOKEN: ${HEALTHZ_TOKEN:-}
+      SHARE_TRUSTED_PROXIES: ${SHARE_TRUSTED_PROXIES:-127.0.0.1,::1}
+      SHARE_STORAGE_QUOTA_BYTES: ${SHARE_STORAGE_QUOTA_BYTES:-5368709120}
+      SHARE_REQUEST_LIMIT_PER_CLIENT: ${SHARE_REQUEST_LIMIT_PER_CLIENT:-5}
+      SHARE_REQUEST_LIMIT_PER_BUNDLE: ${SHARE_REQUEST_LIMIT_PER_BUNDLE:-20}
+      SHARE_REQUEST_WINDOW_SECONDS: ${SHARE_REQUEST_WINDOW_SECONDS:-600}
+      SHARE_MISS_LIMIT: ${SHARE_MISS_LIMIT:-30}
+      SHARE_DOWNLOAD_LIMIT: ${SHARE_DOWNLOAD_LIMIT:-16}
+    volumes:
+      - share_data:/data
+    networks:
+      - edge
+    # No published ports: only Caddy on the shared edge network reaches it.
+    mem_limit: 384m
+    memswap_limit: 512m
+    cpus: 0.75
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1', 8000), 2); s.close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  renderer:
+    <<: *isolation
+    build: ./deploy/renderer
+    image: share-renderer:local
+    restart: unless-stopped
+    network_mode: none
+    volumes:
+      - preview_socket:/socket
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=192m,mode=1777
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1
+    init: true
+
+  worker:
+    depends_on: [renderer]
+    <<: *isolation
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    build: .
+    image: selfshare:local
+    container_name: selfshare-worker
+    restart: unless-stopped
+    command: ["python", "-m", "share.worker"]
+    environment:
+      <<: *store
+      SHARE_WORKER_INTERVAL: ${SHARE_WORKER_INTERVAL:-60}
+      SHARE_NOTIFIER_URL: ${SHARE_NOTIFIER_URL:-}
+      SHARE_NOTIFIER_TOKEN: ${SHARE_NOTIFIER_TOKEN:-}
+      SHARE_UPLOAD_MAX_BYTES: ${SHARE_UPLOAD_MAX_BYTES:-62914560}
+      SHARE_UPLOAD_TTL_SECONDS: ${SHARE_UPLOAD_TTL_SECONDS:-3600}
+      SHARE_UPLOAD_CLAIM_SECONDS: ${SHARE_UPLOAD_CLAIM_SECONDS:-300}
+      SHARE_UPLOAD_QUOTA_PER_TOKEN_COUNT: ${SHARE_UPLOAD_QUOTA_PER_TOKEN_COUNT:-2}
+      SHARE_UPLOAD_QUOTA_PER_TOKEN_BYTES: ${SHARE_UPLOAD_QUOTA_PER_TOKEN_BYTES:-125829120}
+      SHARE_UPLOAD_QUOTA_SERVICE_COUNT: ${SHARE_UPLOAD_QUOTA_SERVICE_COUNT:-16}
+      SHARE_UPLOAD_QUOTA_SERVICE_BYTES: ${SHARE_UPLOAD_QUOTA_SERVICE_BYTES:-1006632960}
+    volumes:
+      - preview_socket:/socket:ro
+      - share_data:/data
+    mem_limit: 192m
+    memswap_limit: 320m
+    cpus: 0.5
+
+  mcp:
+    <<: *isolation
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    build: .
+    image: selfshare:local
+    container_name: selfshare-mcp
+    restart: unless-stopped
+    command: ["python", "-m", "share.mcp_http"]
+    # No env_file: MCP never receives HEALTHZ_TOKEN or SHARE_NOTIFIER_TOKEN.
+    # Only storage and MCP settings are passed explicitly.
+    environment:
+      <<: *store
+      SHARE_MCP_PORT: "8765"
+      SHARE_OWNER_MODE: ${SHARE_OWNER_MODE:-shared}
+      SHARE_OWNER_REDIRECT: ${SHARE_OWNER_REDIRECT:-0}
+      SHARE_OWNER_ENABLED: ${SHARE_OWNER_ENABLED:-false}
+      SHARE_STORAGE_QUOTA_BYTES: ${SHARE_STORAGE_QUOTA_BYTES:-5368709120}
+      # Multipart spools can exceed the 32 MiB /tmp mount.
+      TMPDIR: /data
+      SHARE_UPLOAD_MAX_BYTES: ${SHARE_UPLOAD_MAX_BYTES:-62914560}
+      SHARE_UPLOAD_TTL_SECONDS: ${SHARE_UPLOAD_TTL_SECONDS:-3600}
+      SHARE_UPLOAD_CLAIM_SECONDS: ${SHARE_UPLOAD_CLAIM_SECONDS:-300}
+      SHARE_UPLOAD_QUOTA_PER_TOKEN_COUNT: ${SHARE_UPLOAD_QUOTA_PER_TOKEN_COUNT:-2}
+      SHARE_UPLOAD_QUOTA_PER_TOKEN_BYTES: ${SHARE_UPLOAD_QUOTA_PER_TOKEN_BYTES:-125829120}
+      SHARE_UPLOAD_QUOTA_SERVICE_COUNT: ${SHARE_UPLOAD_QUOTA_SERVICE_COUNT:-16}
+      SHARE_UPLOAD_QUOTA_SERVICE_BYTES: ${SHARE_UPLOAD_QUOTA_SERVICE_BYTES:-1006632960}
+      SHARE_MCP_RATE_PER_IP: ${SHARE_MCP_RATE_PER_IP:-120}
+      SHARE_MCP_RATE_PER_TOKEN: ${SHARE_MCP_RATE_PER_TOKEN:-60}
+      SHARE_MCP_RATE_WINDOW_SECONDS: ${SHARE_MCP_RATE_WINDOW_SECONDS:-60}
+      SHARE_MCP_AUTH_FAIL_LIMIT: ${SHARE_MCP_AUTH_FAIL_LIMIT:-10}
+      SHARE_MCP_AUTH_FAIL_WINDOW_SECONDS: ${SHARE_MCP_AUTH_FAIL_WINDOW_SECONDS:-600}
+      SHARE_MCP_BLOCK_SECONDS: ${SHARE_MCP_BLOCK_SECONDS:-900}
+      SHARE_MCP_ALLOWED_ORIGINS: ${SHARE_MCP_ALLOWED_ORIGINS:-}
+      SHARE_MCP_TRUSTED_PROXIES: ${SHARE_MCP_TRUSTED_PROXIES:-}
+      SHARE_LINK_VAULT_KEY_FILE: /run/share-link-vault/link.key
+    volumes:
+      - share_data:/data
+      - share_link_keys:/run/share-link-vault:ro
+    networks:
+      - edge
+    # No published ports: Caddy reaches it over the edge network only.
+    mem_limit: 384m
+    memswap_limit: 512m
+    cpus: 0.75
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1', 8765), 2); s.close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  preview_socket:
+  # Keep application data separate from deployment files.
+  share_data:
+    name: share_data
+  # Link encryption key, mounted read-only into MCP only. Never in Git/.env.
+  share_link_keys:
+    name: share_link_keys
+
+networks:
+  edge:
+    name: edge
+    external: true

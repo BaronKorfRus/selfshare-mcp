@@ -1,0 +1,17 @@
+    @ownerHome {
+        path / /admin
+        method GET
+    }
+    handle @ownerHome {
+        header Cache-Control "no-store"
+        redir * /admin/ 302
+    }
+    handle /admin/* {
+        request_body {
+            max_size 61MiB
+        }
+        reverse_proxy selfshare-mcp:8765 {
+            header_up X-Share-Client-IP {remote_host}
+            header_up -Authorization
+        }
+    }

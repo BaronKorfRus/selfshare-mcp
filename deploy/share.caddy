@@ -1,0 +1,54 @@
+# share.example.org — отдельный сервис selfshare за общим Caddy.
+# Ставится в /srv/proxy/edge/sites/share.caddy, изменяет только этот домен.
+# Общий Caddyfile и чужие sites/*.caddy не меняются.
+#
+# Сниппет common не импортируется намеренно: он задаёт
+# Referrer-Policy "strict-origin-when-cross-origin", а для секретных ссылок нужен
+# no-referrer, чтобы адрес публикации не уходил внешним ресурсам. Остальные
+# заголовки common повторены здесь.
+#
+# /mcp и /v1/upload — точные пути к отдельному процессу MCP. Остальное, включая
+# публичные ссылки и /healthz, обслуживает web. Порты наружу не публикуются.
+# Адрес клиента Caddy формирует заново из проверенного remote_host: заголовок
+# приложения доверяет только адресу Caddy (SHARE_TRUSTED_PROXIES или приватная
+# сеть edge). Не добавляйте сюда handle-пути шире точных.
+
+share.example.org {
+	encode zstd gzip
+	@noindex not {
+		path /about /about/ /preview/about.jpg /robots.txt
+		header_regexp User-Agent (?i)(telegrambot|twitterbot|facebookexternalhit|whatsapp|slackbot|discordbot|vkshare)
+	}
+	header @noindex X-Robots-Tag "noindex"
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	handle /mcp {
+		reverse_proxy selfshare-mcp:8765 {
+			header_up X-Share-Client-IP {remote_host}
+		}
+	}
+
+	handle /v1/video {
+		request_body {
+			max_size 16KiB
+		}
+		reverse_proxy selfshare-mcp:8765 {
+			header_up X-Share-Client-IP {remote_host}
+		}
+	}
+
+	handle /v1/upload {
+		reverse_proxy selfshare-mcp:8765 {
+			header_up X-Share-Client-IP {remote_host}
+		}
+	}
+
+	handle {
+		reverse_proxy selfshare:8000
+	}
+}
