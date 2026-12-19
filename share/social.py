@@ -20,7 +20,7 @@ BOTS = ("telegrambot", "whatsapp", "facebookexternalhit", "facebot", "twitterbot
         "slackbot", "discordbot", "linkedinbot", "skypeuripreview", "vkshare",
         "vkbot", "viber", "mattermost", "teamsbot", "google-chat")
 ABOUT = ("SelfShare MCP", "Шаринг проектов и файлов через MCP",
-         "Публикуйте материалы через ИИ-агента на своём сервере. Управляйте ссылками и смотрите статистику в браузере.")
+         "Попросите Codex или Claude Code опубликовать результат на вашем сервере. Коллеги откроют ссылку без доступа к чату.")
 
 
 def crawler():
