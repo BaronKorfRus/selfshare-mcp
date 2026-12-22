@@ -30,9 +30,13 @@ async function load() {
 }
 async function recognize() {
   const model = await load();
-  const input = process.platform === "win32" ? process.argv[3] : "/dev/fd/0";
-  const ff = child = spawn("ffmpeg", ["-nostdin","-loglevel","quiet","-protocol_whitelist","file,pipe",
-    "-f","mov","-i",input,"-vn","-ac","1","-ar","16000","-f","f32le","pipe:1"],
+  // Read the original seekable descriptor. macOS can deny reopening /dev/fd/0
+  // for files in protected folders even when the inherited handle is readable.
+  const input = process.platform === "win32"
+    ? ["-protocol_whitelist","file","-i",process.argv[3]]
+    : ["-protocol_whitelist","fd","-fd","0","-i","fd:"];
+  const ff = child = spawn("ffmpeg", ["-nostdin","-loglevel","quiet","-f","mov",...input,
+    "-vn","-ac","1","-ar","16000","-f","f32le","pipe:1"],
     {env, stdio:[0,"pipe","ignore"],timeout:1800000});
   const done = new Promise(resolve=>{ff.on("error",()=>resolve(false));ff.on("close",c=>resolve(c===0))});
   const rows = [];
