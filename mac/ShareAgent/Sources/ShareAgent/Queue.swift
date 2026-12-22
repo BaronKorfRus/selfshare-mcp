@@ -12,6 +12,7 @@ struct Receipt: Codable {
     let title: String
     var job: String?
     var state = "pending"
+    var notes: String?
     var terminal: Bool { ["ready", "cancelled"].contains(state) }
 }
 
@@ -83,6 +84,7 @@ actor Queue {
         do {
             item.job = try await reserve(item, key)
             item.state = "accepted"
+            if UserDefaults.standard.bool(forKey:"autoNotes") { item.notes = "queued" }
             try save(item)
             return item
         } catch {
@@ -99,10 +101,22 @@ actor Queue {
         if item.terminal { try cleanup() }
     }
 
+    func notes(_ id: UUID, _ state: String) throws {
+        guard var item = try list().first(where: { $0.id == id }), item.state == "ready"
+        else { throw AgentError.invalid }
+        item.notes = state
+        try save(item)
+    }
+
     // Only on startup or after terminal transitions. Never follow a user-provided path.
     func cleanup(startup: Bool = false) throws {
         let fs = FileManager.default
         let items = try list()
+        if startup {
+            for item in items where item.state == "ready" && ["queued","running"].contains(item.notes ?? "") {
+                try notes(item.id, "retry")
+            }
+        }
         for item in items where item.terminal || (startup && item.job == nil) {
             let url = file(item.id)
             if fs.fileExists(atPath: url.path) { try fs.removeItem(at: url) }

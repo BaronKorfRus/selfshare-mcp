@@ -24,6 +24,11 @@ CREATE TABLE IF NOT EXISTS video_assets(
  video_id TEXT PRIMARY KEY, title TEXT NOT NULL, size INTEGER NOT NULL,
  created REAL NOT NULL, provider_id TEXT UNIQUE, ready REAL, duration REAL,
  versions_size INTEGER, embed_id TEXT, deleted REAL);
+CREATE TABLE IF NOT EXISTS video_notes(
+ video_id TEXT PRIMARY KEY, revision TEXT NOT NULL, body TEXT);
+CREATE TABLE IF NOT EXISTS video_note_drafts(
+ video_id TEXT PRIMARY KEY, revision TEXT NOT NULL, next_part INTEGER NOT NULL,
+ body TEXT NOT NULL, updated REAL NOT NULL, device TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS video_removals(
  video_id TEXT PRIMARY KEY, started REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS video_uploads(
@@ -338,6 +343,7 @@ class Videos:
         now = self.clock()
         with self.store._connect() as db:
             db.execute("DELETE FROM video_sessions WHERE last<?", (now - 86400,))
+            db.execute("DELETE FROM video_note_drafts WHERE updated<?", (now-86400,))
             db.execute("DELETE FROM landing_grants WHERE until_ts<=?", (now,))
             db.execute("""DELETE FROM video_progress WHERE link_id IN (
                 SELECT v.link_id FROM landing_views v WHERE NOT EXISTS (
@@ -365,6 +371,32 @@ class Videos:
                 self.reconcile(row[0])
             except (OSError, ValidationError, self.provider.ProviderError):
                 continue
+
+    def annotate(self, device, job, data, *, update=False):
+        from .video_notes import save
+
+        with self.store._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(f"SELECT * FROM {JOIN} WHERE job_id=?", (job,)).fetchone()
+            require(row and row["deleted"] is None and (update or row["device"] == device)
+                    and row["state"] == "ready")
+            now = self.clock()
+            require(db.execute(
+                "SELECT 1 FROM video_links WHERE video_id=? AND revoked IS NULL AND expires>?",
+                (row["video_id"], now),
+            ).fetchone())
+            return save(db, row, device, data, now)
+
+    def remove_notes(self, video, revision):
+        with self.store._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            require(isinstance(revision, str) and db.execute(
+                "UPDATE video_notes SET body=NULL,revision=? WHERE video_id=? AND revision=? AND body IS NOT NULL",
+                (uid(), video, revision),
+            ).rowcount == 1)
+            db.execute("DELETE FROM video_note_drafts WHERE video_id=?", (video,))
+            audit.record(db, operation="video.notes.remove", target_type="video", target_id=video)
+            return {"ok": True}
 
     def _remove_cloud(self, target, now):
         # Reserve the publication without holding a site-wide write lock over HTTP.
@@ -466,6 +498,8 @@ class Videos:
                         "UPDATE video_uploads SET state='cancelled',ticket=NULL WHERE video_id=?",
                         (target,),
                     )
+                    db.execute("DELETE FROM video_notes WHERE video_id=?", (target,))
+                    db.execute("DELETE FROM video_note_drafts WHERE video_id=?", (target,))
                     db.execute("DELETE FROM landing_players WHERE video_id=?", (target,))
                     db.execute("DELETE FROM landing_grants WHERE video_id=?", (target,))
                     db.execute("DELETE FROM video_requests WHERE video_id=?", (target,))
@@ -548,6 +582,15 @@ class Videos:
                     )
                 }
                 vid = row["video_id"]
+                if owner or target:
+                    notes = db.execute(
+                        "SELECT revision,json_extract(body,'$.title') AS heading,"
+                        "json_extract(body,'$.description') AS description FROM video_notes WHERE video_id=?",
+                        (vid,),
+                    ).fetchone()
+                    item["notes_revision"] = notes["revision"] if notes else ""
+                    if notes and notes["heading"]:
+                        item.update(heading=notes["heading"], description=notes["description"])
                 item.update(created_at=iso(row["created"]), links=[])
                 item["hearts"] = row["hearts"]
                 if owner:

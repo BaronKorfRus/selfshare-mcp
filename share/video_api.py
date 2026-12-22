@@ -8,6 +8,7 @@ from .video_store import Videos, require
 
 SCOPES = {
     "video_upload_init": ("video_publish",),
+    "video_notes": ("video_publish",),
     "video_publish": ("video_publish",),
     "video_status": ("status",),
     "video_list": ("list",),
@@ -46,11 +47,14 @@ def cloud_stats(store, video_id, days):
         return {"unavailable": True}
 
 
-def execute(store, base, device, data, *, owner=False):
+def execute(store, base, device, data, *, owner=False, update=False):
     require(enabled() and isinstance(data, dict) and not data.get("allow_download"))
     action = data.get("action")
     require(isinstance(action, str))
     service = Videos(store, base, video_provider)
+    if action == "notes":
+        require(not owner)
+        return service.annotate(device, identifier(data.get("job_id")), data, update=update)
     if action == "begin":
         require(not owner or browser())
         source = "web" if owner else data.get("source", "mcp")
@@ -62,6 +66,9 @@ def execute(store, base, device, data, *, owner=False):
             device, identifier(data.get("job_id")), action, data.get("sha256")
         )
     require(owner)
+    if action == "remove_notes":
+        require(data.get("confirm") is True)
+        return service.remove_notes(identifier(data.get("video_id")), data.get("revision"))
     if action == "watch":
         return service.owner_player(identifier(data.get("video_id")))
     if action == "list":
@@ -98,15 +105,15 @@ def execute(store, base, device, data, *, owner=False):
 def register(server, store, base, token, run, translate):
     service = Videos(store, base, video_provider)
 
-    async def call(fn, *args):
+    async def call(fn, *args, **kwargs):
         try:
-            return await run(fn, *args)
+            return await run(fn, *args, **kwargs)
         except Exception as exc:  # noqa: BLE001 - translate at MCP boundary
             raise translate(exc) from None
 
     @server.tool()
     async def video_upload_init(title: str, size: int, request_id: str) -> dict:
-        """Reserve MP4 on explicit command. Use the same UUID for retries. Send job_id to the local helper."""
+        """Reserve MP4 on explicit command. Use the same UUID for retries. Use video_upload.py. Send the link first, then ask consent for local transcription and video_notes."""
         result = await call(
             service.reserve,
             token().id,
@@ -124,6 +131,19 @@ def register(server, store, base, token, run, translate):
     async def video_publish(job_id: str) -> dict:
         """Confirm completed direct upload. Only the provider can mark it ready."""
         return await call(service.job, token().id, job_id, "finish")
+
+    @server.tool()
+    async def video_notes(job_id: str, chunk: str, revision: str, part: int = 0,
+                          final: bool = True, previous: str = "") -> dict:
+        """After sending the link, ask permission before adding viewer-visible notes.
+        Use share-publish/scripts/video_attach.py or send compact JSON text in chunks
+        of up to 3000 chars, zero-based, same new UUID hex revision, final on last only.
+        Fields: title, topic, description, main_point, summary [{start,heading,text}],
+        transcript [{start,text}], times in seconds. Use previous=notes_revision from
+        video_status only for an explicitly authorized replacement. No audio or URLs.
+        """
+        data = dict(chunk=chunk, revision=revision, part=part, final=final, previous=previous)
+        return await call(service.annotate, token().id, job_id, data, update=token().allows("update"))
 
     @server.tool()
     async def video_status(video_id: str) -> dict:

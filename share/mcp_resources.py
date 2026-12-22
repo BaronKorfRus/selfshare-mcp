@@ -27,7 +27,7 @@ from pydantic import BaseModel
 SKILLS_EXTENSION_ID = "io.modelcontextprotocol/skills"
 SKILL_URI_PREFIX = "skill://share/"
 
-_TEXT_SUFFIXES = {".md": "text/markdown", ".py": "text/x-python", ".txt": "text/plain"}
+_TEXT_SUFFIXES = {".mjs": "text/javascript", ".md": "text/markdown", ".py": "text/x-python", ".txt": "text/plain"}
 
 
 @dataclass(frozen=True)

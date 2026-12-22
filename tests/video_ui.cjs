@@ -43,6 +43,10 @@ onmessage=e=>{
  if(e.data.type==="@_IFRAME_PING")send("@_IFRAME_PING");
  if(e.data.type==="@_IFRAME_HOST_READY"){
  const {port1,port2}=new MessageChannel();
+ port1.onmessage=({data})=>{
+   if(data.type==="KINESCOPE_PLAYER_CALL_METHOD" && data.playerId===e.data.data.playerId &&
+      data.method==="seekTo") document.body.dataset.seek=data.params[0];
+ };
  parent.postMessage({type:"@_IFRAME_CLIENT_READY",uid,data:{}}, "${owner}",[port2]);
  for(const type of ["playing","timeupdate"])port1.postMessage({type:"@@_KINESCOPE_PLAYER_EVENT",playerId:e.data.data.playerId,event:{type,data:{currentTime:1}}});
  }
@@ -61,7 +65,7 @@ onmessage=e=>{
       offset = 0;
     let publicView = false, privatePlay = false;
     let state = "waiting",
-      liked = false;
+      liked = false, annotated = false;
     await p.context().route("**/*", (route) => {
       const req = route.request(),
         url = new URL(req.url()),
@@ -198,6 +202,13 @@ onmessage=e=>{
         assert.equal(req.headers().origin, owner);
         assert.equal(req.headers().referer, undefined);
         if (state === "waiting") return json({ state });
+        if (annotated && a.action === "poll" && a.notes_revision==="") {
+          return json({state,embed_id:"example",liked,hearts:18,created:1700000000,duration:136,
+            notes_revision:"v1",notes:{title:"Пример",topic:"Обучение",description:"Знакомство с плеером",
+              main_point:"Нажмите на время, чтобы перейти к фрагменту.",
+              summary:[{start:0,heading:"Показ",text:"Демонстрация"}],
+              transcript:[{start:23,text:"<img src=x> Это текст."}]}});
+        }
         if (a.action === "event") events.push(a);
         if (privatePlay) return json({ state, owner: true, embed_id: "example" });
         if (a.action === "heart") liked = a.liked;
@@ -339,11 +350,23 @@ onmessage=e=>{
       assert.equal(await p.locator("#heart span").textContent(), "18");
       await p.waitForTimeout(1200);
       assert(events.some((e) => e.playing && e.position === 1));
+      annotated = true;
+      await p.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+      await p.locator("#notes").waitFor();
+      const stageBox = await p.locator("#stage").boundingBox(), side = await p.locator("#notes").boundingBox();
+      assert(width > 940 ? side.x > stageBox.x + stageBox.width : side.y > stageBox.y + stageBox.height);
+      await p.getByText("Расшифровка", {exact:true}).click();
+      assert.equal(await p.locator("#transcript img").count(),0);
+      await p.locator("#transcript button").click();
+      await p.frameLocator("iframe").locator('body[data-seek="23"]').waitFor();
+      await shot("notes",width);
+      annotated = false;
       state = "closed";
       await p.evaluate(() =>
         document.dispatchEvent(new Event("visibilitychange")),
       );
       await p.locator("iframe").waitFor({ state: "detached" });
+      assert.equal(await p.locator("#transcript").textContent(),"");
     }
     state = "expired";
     await p.goto(owner + "/v/sample");

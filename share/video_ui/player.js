@@ -1,4 +1,7 @@
 "use strict";
+const notes = document.querySelector("#notes");
+const heading = document.querySelector("h1"), originalTitle = heading.textContent;
+let notesRevision = "";
 const stage = document.querySelector("#stage"),
   heart = document.querySelector("#heart"),
   info = document.querySelector("#info"),
@@ -26,6 +29,10 @@ async function request(action, fields = {}) {
 }
 function stop(state) {
   stopped = true;
+  if (notes) {
+    clearNotes();
+    document.querySelector("h1").textContent = document.title = "Видео";
+  }
   clearTimeout(timer);
   port?.close();
   frame = null;
@@ -88,6 +95,7 @@ function report() {
 function playback({ type, data }) {
   if (Number.isFinite(data?.currentTime) && data.currentTime >= 0)
     position = data.currentTime;
+  if (notes && !notes.hidden) highlight(position);
   switch (type) {
     case "qualitychanged":
       quality = Number.isInteger(data?.quality)
@@ -158,6 +166,7 @@ window.addEventListener("message", (e) => {
     );
   if (msg.type === "@_IFRAME_CLIENT_READY" && e.ports[0]) {
     port = e.ports[0];
+    enableSeeking();
     port.onmessage = ({ data }) => {
       if (
         data?.type === "@@_KINESCOPE_PLAYER_EVENT" &&
@@ -180,13 +189,95 @@ function mount(id) {
   frame.src = url.href;
   stage.replaceChildren(frame);
 }
+const el = id => document.getElementById(id);
+function clearNotes() {
+  document.body.classList.remove("with-notes");
+  notes.hidden = el("meta").hidden = el("description").hidden = true;
+  for (const id of ["brief", "transcript", "point", "description", "topic", "details"])
+    el(id).replaceChildren();
+  heading.textContent = originalTitle;
+  document.title = originalTitle + " · Share";
+}
+function clock(seconds) {
+  return Math.floor(seconds/60) + ":" + String(Math.floor(seconds%60)).padStart(2, "0");
+}
+function seek(seconds) {
+  if (!port || stopped) return;
+  for (const [method, params] of [["seekTo", [seconds]], ["play", []]]) {
+    port.postMessage({id: crypto.randomUUID(), method, params, playerId,
+                      type: "KINESCOPE_PLAYER_CALL_METHOD"});
+  }
+  if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block: "start"});
+}
+function enableSeeking() {
+  for (const b of document.querySelectorAll(".timeline button")) b.disabled = false;
+}
+function timeline(id, rows) {
+  const box = el(id);
+  box.replaceChildren();
+  for (const row of rows) {
+    const button = document.createElement("button"), time = document.createElement("time");
+    button.dataset.start = row.start;
+    button.disabled = !port;
+    button.onclick = () => seek(row.start);
+    time.textContent = clock(row.start);
+    const text = document.createElement("span");
+    if (row.heading) {
+      const title = document.createElement("strong");
+      title.textContent = row.heading;
+      text.append(title);
+    }
+    text.append(row.text);
+    button.append(time, text);
+    box.append(button);
+  }
+}
+function highlight(seconds) {
+  for (const box of notes.querySelectorAll(".timeline")) {
+    let lo = 0, hi = box.children.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (+box.children[mid].dataset.start <= seconds) lo = mid + 1;
+      else hi = mid;
+    }
+    const current = box.children[lo - 1];
+    if (box.active !== current) {
+      box.active?.removeAttribute("aria-current");
+      current?.setAttribute("aria-current", "true");
+      box.active = current;
+    }
+  }
+}
+function showNotes({notes: n, duration, created}) {
+  heading.textContent = n.title;
+  document.title = n.title + " · Share";
+  el("topic").textContent = n.topic;
+  const date = new Date(created*1000).toLocaleDateString("ru-RU", {
+    timeZone:"Europe/Moscow", day:"numeric", month:"long", year:"numeric"});
+  el("details").textContent = date + " · " + clock(duration);
+  el("description").textContent = n.description;
+  el("point").textContent = n.main_point;
+  timeline("brief", n.summary);
+  timeline("transcript", n.transcript);
+  document.body.classList.add("with-notes");
+  notes.hidden = el("description").hidden = el("meta").hidden = false;
+  highlight(position);
+}
+for (const tab of document.querySelectorAll("#notes .tabs button")) {
+  tab.onclick = () => {
+    for (const other of notes.querySelectorAll(".tabs button")) {
+      other.setAttribute("aria-pressed", other === tab);
+      el(other.getAttribute("aria-controls")).hidden = other !== tab;
+    }
+  };
+}
 async function check() {
   if (stopped || checking) return;
   checking = true;
   clearTimeout(timer);
   const before = revision;
   try {
-    const data = await request(session ? "poll" : "open");
+    const data = await request(session ? "poll" : "open", notes ? {notes_revision: notesRevision} : {});
     if (!["ready", "waiting"].includes(data.state)) return stop(data.state);
     session = data.session;
     if (owner !== !!data.owner) {
@@ -195,6 +286,11 @@ async function check() {
       heart.hidden = true;
     }
     if (data.state === "ready") {
+      if (notes && "notes" in data) {
+        notesRevision = data.notes_revision;
+        if (data.notes) showNotes(data);
+        else clearNotes();
+      }
       if (!frame) mount(data.embed_id);
       if (!owner && !stopped && revision === before && !heart.disabled) reaction(data);
     } else if (frame) return stop("closed");

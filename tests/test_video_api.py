@@ -96,6 +96,13 @@ def test_mcp_video_tools(tmp_path):
                 call_tool(live, publisher, "video_publish", {"job_id": job["job_id"]})
             )
             assert result["state"] == "processing" and "url" not in result
+        from share.video_store import Videos
+        from test_video_notes import BODY, REV
+
+        Videos(live.app.state.share_mcp["store"], "https://test", Provider()).reconcile(job["job_id"])
+        fields = {"job_id": job["job_id"], "chunk": BODY, "revision": REV}
+        assert call_tool(live, regular, "video_notes", fields).is_error
+        assert payload(call_tool(live, publisher, "video_notes", fields))["saved"]
         assert (
             payload(call_tool(live, regular, "video_list", {"include_links": True}))[
                 "code"

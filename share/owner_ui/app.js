@@ -951,13 +951,15 @@ function videoCard(v, i) {
     ? btn("video", "Смотреть", "v-open " + i, "primary") +
       btn("chart-no-axes-column", "Аналитика", "v-stats " + i, "line") +
       btn("link", "Новая ссылка", "v-reissue " + i, "line") +
+      (v.heading ? btn("", "Снять текст", "v-unpublish-notes " + i, "line") : "") +
       btn("", "Удалить", "v-delete " + i, "danger")
     : btn("", "Удалить публикацию", "v-delete " + i, "danger");
   const cover = tiles && ready
     ? btn("", `<img loading="lazy" src="./api/video-preview/${encodeURIComponent(v.video_id)}" alt=""><span aria-hidden="true">▶</span>`, "v-open " + i, "poster", "Смотреть " + escapeHTML(v.title))
     : "";
   return `<article class="video-card${tiles ? " tile" : ""}">${cover}
- <div class="video-row"><h2>${escapeHTML(v.title)}</h2><span class="pill s${ready ? 1 : 3}">${videoStates[v.state] || "Недоступно"}</span></div>
+ <div class="video-row"><h2>${escapeHTML(v.heading || v.title)}</h2><span class="pill s${ready ? 1 : 3}">${videoStates[v.state] || "Недоступно"}</span></div>
+ ${v.description ? `<p class="sub">${escapeHTML(v.description)}</p>` : ""}
  <p class="sub">${timestamp(v.created_at)} МСК · ${escapeHTML({ browser: "Кабинет", web: "Кабинет", macshot: "MacShot", mcp: "MCP" }[v.source] || v.source)}${v.duration ? " · " + durationLabel(v.duration) : ""} · ♥&nbsp;${Number(v.hearts)}</p>
  ${v.landings?.length ? '<p class="sub">На страницах · ' + v.landings.map(escapeHTML).join(", ") + "</p>" : ""}
  <p class="sub">Оригинал · ${videoSize(v.size)} &nbsp; Версии · ${videoSize(v.versions_size)}</p>
@@ -1092,6 +1094,10 @@ async function videoAction(action, i, j) {
         "Создать",
         () => updateVideo("reissue", { video_id: v.video_id }),
       );
+    case "v-unpublish-notes":
+      return popup("Снять текст с видео?",
+        "<p>Название вернётся к исходному. Описание, резюме и расшифровка исчезнут со всех ссылок. Сам ролик останется доступен.</p>",
+        "Снять текст", () => updateVideo("remove_notes", {video_id:v.video_id, revision:v.notes_revision, confirm:true}), true);
     case "v-delete": {
       const ready = v.state === "ready";
       const title = "<p>«" + escapeHTML(v.title) + "»</p>" +

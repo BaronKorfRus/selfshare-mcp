@@ -143,3 +143,42 @@ body.embedded {background:transparent}
 .embedded .caption {margin:8px 10px;justify-content:flex-end}
 .embedded #heart {padding:6px 12px}
 .embedded #info {position:absolute;bottom:5px;left:8px;max-width:70%;font-size:12px}
+
+.with-notes main {width:min(1450px,94%);margin:22px auto 72px}
+.with-notes .layout {display:grid;grid-template-columns:minmax(0,1.52fr) minmax(355px,1fr);gap:24px}
+.with-notes .watch {position:sticky;top:15px;align-self:start;min-width:0}
+.with-notes #stage {max-height:68vh;width:100%}
+.with-notes .caption {margin:10px 0 12px}
+.with-notes h1 {font-size:clamp(23px,2.1vw,28px);line-height:1.16;letter-spacing:-.04em}
+#meta:not([hidden]) {display:flex;flex-wrap:wrap;align-items:center;margin-top:22px;gap:12px;color:#51627b;font-size:13px}
+#topic {background:#e2ebff;color:#2347b2;font-weight:650;padding:4px 10px;border-radius:7px;overflow-wrap:anywhere}
+#description {font-size:17px;color:#42536e;max-width:76ch;overflow-wrap:anywhere}
+#notes {overflow-wrap:anywhere;line-height:1.53}
+#notes aside {margin:0 0 16px;background:#e6eeff;padding:18px 22px;border-radius:14px;box-shadow:inset 4px 0 #3059ed}
+#notes b {display:block;font-size:13px;color:#234ab6}
+#notes #point {font-size:18px;line-height:1.43;font-weight:550;letter-spacing:-.2px;margin:5px 0 0}
+#notes .panel {background:white;border:1px solid #dfe6f2;border-radius:18px;padding:18px 20px}
+#notes button {background:none;border:0;border-radius:0;text-align:left;padding:0}
+#notes button:focus-visible {outline:3px solid #d58220}
+#notes .tabs {display:flex;gap:20px;border-bottom:1px solid #e1e7f2;margin-bottom:4px}
+#notes .tabs button {padding-bottom:12px;color:#576782;font-weight:600;border-bottom:3px solid transparent}
+#notes .tabs [aria-pressed=true] {color:#234bc9;border-color:#3059ed}
+#notes .timeline button {display:flex;width:100%;gap:16px;align-items:baseline;padding:14px 0;font-weight:400}
+#notes .timeline button:disabled {cursor:default}
+#notes .timeline button+button {border-top:1px solid #eaf0f8}
+#notes time {color:#224ac7;font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;background:#eef3ff;padding:3px 7px;border-radius:6px;flex-shrink:0}
+#notes button:enabled:hover time,#notes [aria-current] time {background:#3059ed;color:white}
+#notes strong {display:block;margin-bottom:3px;font-size:16px;color:#142340}
+#notes .timeline span {color:#455671;font-size:15px;min-width:0}
+@media(max-width:940px){
+  .with-notes .layout {display:block}
+  .with-notes .watch {position:static}
+  #notes aside {margin:20px 0 14px}
+}
+@media(max-width:600px){
+  #notes .panel,#notes aside {padding:15px}
+  #notes .tabs {gap:14px;font-size:14px}
+  #notes #point,#description {font-size:16px}
+  #notes .timeline button {gap:10px}
+  #notes time {font-size:12px}
+}

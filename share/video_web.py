@@ -7,7 +7,7 @@ from pathlib import Path
 from flask import abort, render_template, request, send_file
 from urllib.parse import urlsplit
 
-from . import embeds, public_keys, social
+from . import embeds, public_keys, social, video_notes
 from .owner_auth import VIEW_COOKIE, owner_view
 from .store import ValidationError
 from .video_stats import day, record_event
@@ -113,22 +113,32 @@ def register(app, store, now, origin, client_ip, limiter, shared_owner=False, *,
             private = shared_owner and owner_view(
                 db, request.cookies.get(VIEW_COOKIE), ts
             )
+            changes = {}
+            if (not embedded and state == "ready" and data is not None
+                    and action in ("open", "poll") and "notes_revision" in data):
+                changes = video_notes.changes(db, row["video_id"], data["notes_revision"])
+            if changes.get("notes"):
+                changes.update(duration=row["duration"], created=row["created"])
             if data is None:
                 title = row["title"] if state in ("waiting", "ready") else "Видео"
                 tags = ""
+                notes = None
                 if not embedded and state in ("waiting", "ready"):
-                    image = social.image_path("v", row["link_id"], row["hash"], store, row["video_id"])
-                    tags = social.metadata(origin, social.video(row), image)
+                    notes = video_notes.preview(db, row["video_id"]) if state == "ready" else None
+                    image = social.image_path("v", row["link_id"], row["hash"], store, row["video_id"],
+                                              notes["revision"] if notes else "")
+                    tags = social.metadata(origin, social.video(row, notes), image)
                     if social.crawler():
-                        return social.document(title, tags)
+                        return social.document(notes["title"] if notes else title, tags)
                 response = app.make_response(
-                    render_template("video.html", title=title, state=state, social_tags=tags, embedded=embedded)
+                    render_template("video.html", title=title, state=state, social_tags=tags, embedded=embedded, notes=notes)
                 )
                 response.vary.add("User-Agent")
             elif private and state == "ready":
                 if action in ("open", "poll"):
                     response = app.json.response(
-                        {"state": "ready", "owner": True, "embed_id": row["embed_id"]}
+                        {"state": "ready", "owner": True, "embed_id": row["embed_id"],
+                         **changes}
                     )
                 elif action == "event":
                     response = app.json.response({"ok": True})
@@ -148,6 +158,8 @@ def register(app, store, now, origin, client_ip, limiter, shared_owner=False, *,
                     )
                 except (ValidationError, ValueError, RecursionError):
                     abort(403)
+                if changes and result.get("state") == "ready":
+                    result.update(changes)
                 response = app.json.response(result)
         if not private and state == "ready" and request.cookies.get(COOKIE) != cookie:
             response.set_cookie(

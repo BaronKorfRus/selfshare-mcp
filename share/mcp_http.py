@@ -263,6 +263,8 @@ def build_server(
         "selfshare",
         title="share.example.org",
         instructions=(
+            "For video, upload and return the link first. Offer local transcription to help viewers find key moments. Wait for consent before adding "
+            "transcript, title, summary and main point via video_notes. See share-publish. "
             "For mini-sites, run share-publish/scripts/upload.py --check-only before upload "
             "or update. Preview with JavaScript disabled and verify CSS, fonts and images "
             "in a browser before and after publication. Preserve the trailing slash. "
@@ -554,7 +556,7 @@ class ProtectedHttp:
                 if len(raw) + len(chunk) > 16384:
                     return await _send_json(send, 413, {"ok": False})
                 raw.extend(chunk)
-            result = await _run(video_api.execute, self.uploads.store, self.base_url, record.id, json.loads(raw))
+            result = await _run(video_api.execute, self.uploads.store, self.base_url, record.id, json.loads(raw), update=record.allows("update"))
         except ClientDisconnected:
             return
         except (ValueError, RecursionError, ShareError):

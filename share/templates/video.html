@@ -6,14 +6,15 @@
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="/favicon.ico?v=1" type="image/x-icon" />
     {{ social_tags }}
-  <title>{{ title }} · Share</title>
+    <title>{{ notes.title if notes else title }} · Share</title>
     {% if not embedded %}<link rel="stylesheet" href="/video-ui/project.css" />{% endif %}
-    <link rel="stylesheet" href="/video-ui/player.css?v=2" />
-    <script defer src="/video-ui/player.js"></script>
+    <link rel="stylesheet" href="/video-ui/player.css?v=4" />
+    <script defer src="/video-ui/player.js?v=4"></script>
   </head>
   <body class="{{ 'embedded' if embedded else 'standalone' }}" data-state="{{ state }}">
     <main>
       <header><span>▶</span> Share{% if not embedded %}{% include "project_badge.html" %}{% endif %}</header>
+      <div class="layout"><div class="watch">
       <section id="stage">
         <div id="waiting" role="status">
           <div class="spinner"></div>
@@ -21,6 +22,7 @@
           <p>Плеер появится здесь автоматически.</p>
         </div>
       </section>
+      <div id="meta" hidden><span id="topic"></span><span id="details"></span></div>
       <div class="caption">
         <h1>{{ title }}</h1>
         <button hidden id="heart" aria-label="Нравится" aria-pressed="false">
@@ -28,6 +30,23 @@
             <path d="M12 21 3 12C-3 5 6-2 12 5 18-2 27 5 21 12Z" /></svg
           ><span></span>
         </button>
+      </div>
+      <p id="description" hidden></p>
+      <p id="info" role="status"></p>
+      </div>
+      {% if not embedded %}
+      <section id="notes" aria-label="О видео" hidden>
+        <aside><b>Основная мысль</b><p id="point"></p></aside>
+        <div class="panel">
+          <div class="tabs" role="group" aria-label="Содержание видео">
+            <button aria-pressed="true" aria-controls="brief">Кратко</button>
+            <button aria-pressed="false" aria-controls="transcript">Расшифровка</button>
+          </div>
+          <div id="brief" class="timeline"></div>
+          <div id="transcript" class="timeline" hidden></div>
+        </div>
+      </section>
+      {% endif %}
       </div>
       <form hidden>
         <label
@@ -38,7 +57,6 @@
             autocomplete="off" /></label
         ><button>Запросить доступ</button>
       </form>
-      <p id="info" role="status"></p>
       <noscript>Включите JavaScript для просмотра.</noscript>
     </main>
   </body>

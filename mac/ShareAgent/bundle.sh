@@ -5,6 +5,8 @@ swift build -c release
 bin=$(swift build -c release --show-bin-path)
 app=.build/ShareAgent.app
 mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/Resources"
+cp ../../.agents/skills/share-publish/scripts/video_notes.mjs ../../.agents/skills/share-publish/scripts/video_prompt.txt "$app/Contents/Resources/"
 cp "$bin/ShareAgent" "$app/Contents/MacOS/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

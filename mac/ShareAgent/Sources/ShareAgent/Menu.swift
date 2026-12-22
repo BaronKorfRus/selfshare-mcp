@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import ServiceManagement
 import Security
 
@@ -44,6 +45,9 @@ struct Credentials: Codable {
     @Published var login = SMAppService.mainApp.status == .enabled
     @Published var keys = Credentials()
     @Published var editing = false
+    @Published var automatic = UserDefaults.standard.bool(forKey:"autoNotes")
+    private var noteTasks = [UUID:Task<Void,Never>]()
+    private var lastNoteTask: Task<Void,Never>?
     private var listener: Listener?
     private var queue: Queue?
     var queueAvailable: Bool { queue != nil }
@@ -118,7 +122,14 @@ struct Credentials: Codable {
                         await MainActor.run { self.progress[id] = percent }
                     }
                     try Task.checkCancellation()
+                    // Hold an open descriptor across Queue.cleanup, never an extra copy.
+                    let wantsNotes = state == "ready" && item.notes == "queued" && automatic
+                    let input = wantsNotes ? try? FileHandle(forReadingFrom: queue.file(id)) : nil
                     if item.state != state { try await queue.update(id, state: state) }
+                    if state == "ready", item.notes == "queued" {
+                        if let input { runNotes(item, input) }
+                        else { try? await queue.notes(id, wantsNotes ? "retry" : "cancelled") }
+                    }
                     if ["ready","cancelled","review","error"].contains(state) {
                         delays[id] = nil
                         next[id] = nil
@@ -162,6 +173,55 @@ struct Credentials: Codable {
         }
     }
 
+    func toggleNotes(_ on: Bool) {
+        if on {
+            let alert = NSAlert()
+            alert.messageText = "Оформлять новые видео автоматически?"
+            alert.informativeText = "GigaAM распознает речь на Mac. Фоновый Codex получит текст и использует лимиты аккаунта. Название и описание попадут в превью, а резюме и расшифровку увидят все зрители по ссылке. Старые ролики не изменятся."
+            alert.addButton(withTitle:"Включить")
+            alert.addButton(withTitle:"Отмена")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        } else {
+            for task in noteTasks.values { task.cancel() }
+        }
+        automatic = on
+        UserDefaults.standard.set(on, forKey:"autoNotes")
+    }
+
+    func retryNotes(_ item: Receipt) {
+        let picker = NSOpenPanel()
+        picker.message = "Выберите тот же MP4. Перед обработкой проверим совпадение файла."
+        picker.allowedContentTypes = [.mpeg4Movie]
+        guard picker.runModal() == .OK, let url = picker.url,
+              let file = try? FileHandle(forReadingFrom:url) else { return }
+        runNotes(item, file)
+    }
+
+    func cancelNotes(_ id: UUID) { noteTasks[id]?.cancel() }
+
+    private func runNotes(_ item: Receipt, _ file: FileHandle) {
+        let id = item.id
+        guard let queue, let uploader, let job = item.job, noteTasks[id] == nil else { return }
+        let previous = lastNoteTask
+        let task = Task {
+            defer { noteTasks[id] = nil }
+            await previous?.value
+            do {
+                try Task.checkCancellation()
+                try await queue.notes(id, "running")
+                let text = try await Notes.prepare(file, sha256:item.sha256, process:Process())
+                try Task.checkCancellation()
+                try await uploader.publishNotes(text, job:job, revision:id.uuidString.lowercased().replacingOccurrences(of:"-",with:""))
+                try await queue.notes(id, "done")
+            } catch {
+                try? file.close()
+                try? await queue.notes(id, Task.isCancelled ? "cancelled" : "retry")
+            }
+        }
+        noteTasks[id] = task
+        lastNoteTask = task
+    }
+
     func toggleLogin() {
         Task {
             do {
@@ -202,12 +262,25 @@ struct Credentials: Codable {
         MenuBarExtra("Share", systemImage: "video.badge.arrow.up") {
             VStack(alignment: .leading, spacing: 10) {
                 Text(agent.status).font(.headline)
+                Toggle("Оформлять видео автоматически", isOn: Binding(get: { agent.automatic }, set: { agent.toggleNotes($0) }))
                 ForEach(agent.items.prefix(5), id: \.id) { item in
                     Divider()
                     Text(item.title)
                     if let percent = agent.progress[item.id] {
                         ProgressView(value: Double(percent), total: 100)
                     } else { Text(labels[item.state] ?? "Проверка").foregroundStyle(.secondary) }
+                    if item.state == "ready" {
+                        switch item.notes {
+                        case "queued", "running":
+                            Text(item.notes == "queued" ? "Оформление в очереди" : "GigaAM и Codex готовят текст")
+                            Button("Отменить оформление") { agent.cancelNotes(item.id) }
+                        case "retry":
+                            Text("Текст не добавлен. Проверьте исходник, модель и Codex.")
+                            Button("Повторить с исходным MP4") { agent.retryNotes(item) }
+                        case "done": Text("Текст опубликован")
+                        default: EmptyView()
+                        }
+                    }
                     if !item.terminal {
                         HStack {
                             if item.state == "offline" {

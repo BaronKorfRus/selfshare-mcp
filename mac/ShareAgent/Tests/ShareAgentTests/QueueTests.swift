@@ -37,3 +37,14 @@ class QueueTests {
         #expect(try Data(contentsOf: original) == fixture)
     }
 }
+
+@Test func noteChunksPreserveTextAndFitTransport() throws {
+    let source = String(repeating: "тест 😀 / \" ", count: 3000)
+    let parts = Notes.chunks(source)
+    #expect(parts.joined() == source)
+    for part in parts {
+        let bytes = try JSONSerialization.data(withJSONObject: ["chunk":part])
+        #expect(bytes.count < 16000)
+        #expect(part.unicodeScalars.count <= 3000)
+    }
+}

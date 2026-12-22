@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .thumbnails import SUPPORTED, cached
 from .video_store import JOIN, link_state
+from . import video_notes
 
 BOTS = ("telegrambot", "whatsapp", "facebookexternalhit", "facebot", "twitterbot",
         "slackbot", "discordbot", "linkedinbot", "skypeuripreview", "vkshare",
@@ -32,9 +33,9 @@ def _signature(kind, identifier, digest):
     return hmac.digest(digest.encode(), f"preview:{kind}:{identifier}".encode(), "sha256").hex()[:32]
 
 
-def image_path(kind, identifier, digest, store, revision):
+def image_path(kind, identifier, digest, store, revision, notes_revision=""):
     data = cached(store, kind, revision)
-    version = hmac.digest(digest.encode(), data or revision.encode(), "sha256").hex()[:16]
+    version = hmac.digest(digest.encode(), (data or revision.encode()) + notes_revision.encode(), "sha256").hex()[:16]
     return f"/preview/{kind}{identifier}{version}{_signature(kind + version, identifier, digest)}.jpg"
 
 
@@ -83,9 +84,11 @@ def publication(title, path):
     return kind, title, f"{kind} · {label} · Открыть файл по ссылке"
 
 
-def video(row):
+def video(row, notes=None):
     seconds = int(row["duration"] or 0)
     detail = f"{seconds // 60}:{seconds % 60:02}" if seconds else "Обрабатывается"
+    if notes:
+        return "Видео", notes["title"], f"Видео · {detail} · {notes['description']}"
     return "Видео", row["title"], f"Видео · {detail} · Смотреть в браузере"
 
 
@@ -169,6 +172,7 @@ def register(app, store, now, videos):
                     if not row or row["deleted"] or link_state(row, ts) not in ("waiting", "active") or row["state"] in ("review", "error", "cancelled"):
                         abort(404)
                     digest = row["hash"]
+                    notes = video_notes.preview(db, row["video_id"])
                 else:
                     abort(404)
                 if not hmac.compare_digest(signature, _signature(kind + version, identifier, digest)):
@@ -183,7 +187,7 @@ def register(app, store, now, videos):
                 except FileNotFoundError:
                     abort(404)
             else:
-                card = video(row)
+                card = video(row, notes)
                 fresh = row["state"] == "ready" and ts - (row["ready"] or 0) < 30
             revision = (row["content_dir"] or row["bundle_id"]) if kind == "s" else row["video_id"]
             data = cached(store, kind, revision)
