@@ -45,9 +45,8 @@ struct Credentials: Codable {
     @Published var login = SMAppService.mainApp.status == .enabled
     @Published var keys = Credentials()
     @Published var editing = false
-    @Published var automatic = UserDefaults.standard.bool(forKey:"autoNotes")
+    @Published var automatic = Receipt.automatic
     private var noteTasks = [UUID:Task<Void,Never>]()
-    private var lastNoteTask: Task<Void,Never>?
     private var listener: Listener?
     private var queue: Queue?
     var queueAvailable: Bool { queue != nil }
@@ -115,21 +114,24 @@ struct Credentials: Codable {
         for item in items where !item.terminal && item.job != nil && tasks[item.id] == nil
             && next[item.id, default: .distantPast] <= Date() && !["review","error"].contains(item.state) {
             let id = item.id
+            if item.notes == "queued", noteTasks[id] == nil {
+                if automatic, let file = try? FileHandle(forReadingFrom: queue.file(id)) {
+                    runNotes(item, file)
+                } else {
+                    try? await queue.notes(id, automatic ? "retry" : "cancelled")
+                }
+            }
             tasks[id] = Task {
+                var delay = min(120, (delays[id] ?? 2) * 2)
                 defer { tasks[id] = nil; progress[id] = nil }
                 do {
                     let state = try await remote.step(item, file: queue.file(id)) { percent in
                         await MainActor.run { self.progress[id] = percent }
                     }
                     try Task.checkCancellation()
-                    // Hold an open descriptor across Queue.cleanup, never an extra copy.
-                    let wantsNotes = state == "ready" && item.notes == "queued" && automatic
-                    let input = wantsNotes ? try? FileHandle(forReadingFrom: queue.file(id)) : nil
+                    if state == "processing" { delay = 4 }
+                    if ["cancelled","review","error"].contains(state) { cancelNotes(id) }
                     if item.state != state { try await queue.update(id, state: state) }
-                    if state == "ready", item.notes == "queued" {
-                        if let input { runNotes(item, input) }
-                        else { try? await queue.notes(id, wantsNotes ? "retry" : "cancelled") }
-                    }
                     if ["ready","cancelled","review","error"].contains(state) {
                         delays[id] = nil
                         next[id] = nil
@@ -139,7 +141,6 @@ struct Credentials: Codable {
                     if Task.isCancelled { return }
                     try? await queue.update(id, state: "offline")
                 }
-                let delay = min(120, (delays[id] ?? 2) * 2)
                 delays[id] = delay
                 next[id] = Date().addingTimeInterval(Double(delay))
                 Task {
@@ -155,6 +156,7 @@ struct Credentials: Codable {
         let id = item.id
         let running = tasks[id]
         running?.cancel()
+        if cancel { cancelNotes(id) }
         Task {
             await running?.value
             defer { queue.changes.continuation.yield(()) }
@@ -202,14 +204,22 @@ struct Credentials: Codable {
     private func runNotes(_ item: Receipt, _ file: FileHandle) {
         let id = item.id
         guard let queue, let uploader, let job = item.job, noteTasks[id] == nil else { return }
-        let previous = lastNoteTask
         let task = Task {
             defer { noteTasks[id] = nil }
-            await previous?.value
             do {
                 try Task.checkCancellation()
                 try await queue.notes(id, "running")
-                let text = try await Notes.prepare(file, sha256:item.sha256, process:Process())
+                let sendBadge: @Sendable (Data) async -> Void = { data in
+                    guard !Task.isCancelled,
+                          (try? await uploader.publishBadge(data, job:job)) == true else { return }
+                    try? await queue.markBadge(id)
+                }
+                let text = try await Notes.prepare(file, sha256:item.sha256, process:Process(), badge:sendBadge)
+                if try await queue.list().first(where: { $0.id == id })?.badgeReady != true {
+                    await sendBadge(Data(text.utf8))
+                }
+                try await queue.notes(id, "waiting")
+                try await queue.waitForVideo(id)
                 try Task.checkCancellation()
                 try await uploader.publishNotes(text, job:job, revision:id.uuidString.lowercased().replacingOccurrences(of:"-",with:""))
                 try await queue.notes(id, "done")
@@ -219,7 +229,6 @@ struct Credentials: Codable {
             }
         }
         noteTasks[id] = task
-        lastNoteTask = task
     }
 
     func toggleLogin() {
@@ -269,12 +278,13 @@ struct Credentials: Codable {
                     if let percent = agent.progress[item.id] {
                         ProgressView(value: Double(percent), total: 100)
                     } else { Text(labels[item.state] ?? "Проверка").foregroundStyle(.secondary) }
-                    if item.state == "ready" {
+                    if item.notes != nil {
                         switch item.notes {
-                        case "queued", "running":
-                            Text(item.notes == "queued" ? "Оформление в очереди" : "GigaAM и Codex готовят текст")
+                        case "queued", "running", "waiting":
+                            if item.badgeReady == true { Text("Превью готово") }
+                            Text(item.notes == "waiting" ? "Текст готов, ждём видео" : "GigaAM и Codex готовят текст")
                             Button("Отменить оформление") { agent.cancelNotes(item.id) }
-                        case "retry":
+                        case "retry" where item.state == "ready":
                             Text("Текст не добавлен. Проверьте исходник, модель и Codex.")
                             Button("Повторить с исходным MP4") { agent.retryNotes(item) }
                         case "done": Text("Текст опубликован")

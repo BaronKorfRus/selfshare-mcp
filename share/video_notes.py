@@ -13,6 +13,13 @@ def _text(value, limit):
             and not re.search(r"(?i)https?://|/(?:v|s|request-access)/[\w-]{20,}|bearer\s+\S+", value))
 
 
+def validate_badge(data):
+    title, description = data.get("title"), data.get("description")
+    _text(title, 80)
+    _text(description, 200)
+    return title.strip(), description.strip()
+
+
 def validate(body, duration):
     try:
         notes = json.loads(body)
@@ -71,6 +78,7 @@ def save(db, row, device, data, now):
     clean = validate(body, row["duration"])
     db.execute("INSERT OR REPLACE INTO video_notes VALUES(?,?,?)", (vid, rev, clean))
     db.execute("DELETE FROM video_note_drafts WHERE video_id=?", (vid,))
+    db.execute("DELETE FROM video_badges WHERE video_id=?", (vid,))
     audit.record(db, operation="video.notes", target_type="video", target_id=vid)
     return {"saved": True, "revision": rev}
 
@@ -79,7 +87,8 @@ def preview(db, vid):
     return db.execute(
         "SELECT revision,json_extract(body,'$.title') AS title,"
         "json_extract(body,'$.description') AS description FROM video_notes "
-        "WHERE video_id=? AND body IS NOT NULL", (vid,),
+        "WHERE video_id=? AND body IS NOT NULL UNION ALL "
+        "SELECT revision,title,description FROM video_badges WHERE video_id=? LIMIT 1", (vid, vid),
     ).fetchone()
 
 

@@ -124,7 +124,7 @@ def register(app, store, now, origin, client_ip, limiter, shared_owner=False, *,
                 tags = ""
                 notes = None
                 if not embedded and state in ("waiting", "ready"):
-                    notes = video_notes.preview(db, row["video_id"]) if state == "ready" else None
+                    notes = video_notes.preview(db, row["video_id"])
                     image = social.image_path("v", row["link_id"], row["hash"], store, row["video_id"],
                                               notes["revision"] if notes else "")
                     tags = social.metadata(origin, social.video(row, notes), image)

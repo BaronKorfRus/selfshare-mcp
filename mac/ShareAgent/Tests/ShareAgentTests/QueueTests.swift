@@ -13,6 +13,28 @@ class QueueTests {
         }
         return try #require(await receiver.receive(LocalPut(header: sampleHeader, read: { _ in fixture })))
     }
+    @Test func testEarlyBadgeAndBoundedWait() async throws {
+        let queue = try Queue(root: dir)
+        var item = try await enqueue(queue)
+        item.notes = "queued"
+        try await queue.notes(item.id, "running")
+        let start = ContinuousClock.now
+        await queue.waitForBadge(item, timeout: .milliseconds(100))
+        #expect(ContinuousClock.now - start >= .milliseconds(90))
+        try await queue.markBadge(item.id)
+        try await queue.update(item.id, state: "processing")
+        await queue.waitForBadge(item)
+        let stored = try await queue.list().first
+        #expect(stored?.badgeReady == true && stored?.notes == "running")
+        try await queue.notes(item.id, "waiting")
+        try await queue.cleanup(startup:true)
+        #expect(try await queue.list().first?.notes == "queued")
+        try await queue.notes(item.id, "waiting")
+        try await queue.update(item.id, state: "ready")
+        try await queue.waitForVideo(item.id)
+        try await queue.notes(item.id, "done")
+    }
+
     @Test func testSleepAndResume() async throws {
         let first = try await enqueue(Queue(root: dir))
         let restored = try await Queue(root: dir).list()

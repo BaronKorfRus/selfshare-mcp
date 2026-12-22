@@ -88,6 +88,8 @@ def video(row, notes=None):
     seconds = int(row["duration"] or 0)
     detail = f"{seconds // 60}:{seconds % 60:02}" if seconds else "Обрабатывается"
     if notes:
+        if not seconds:
+            detail = "Смотреть"
         return "Видео", notes["title"], f"Видео · {detail} · {notes['description']}"
     return "Видео", row["title"], f"Видео · {detail} · Смотреть в браузере"
 

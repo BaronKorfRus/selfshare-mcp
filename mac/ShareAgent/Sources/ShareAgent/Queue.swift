@@ -13,6 +13,11 @@ struct Receipt: Codable {
     var job: String?
     var state = "pending"
     var notes: String?
+    var badgeReady: Bool?
+    static var automatic: Bool {
+        (UserDefaults.standard.object(forKey: "autoNotes") as? Bool)
+            ?? (Bundle.main.object(forInfoDictionaryKey: "AutoNotesDefault") as? Bool ?? false)
+    }
     var terminal: Bool { ["ready", "cancelled"].contains(state) }
 }
 
@@ -84,7 +89,7 @@ actor Queue {
         do {
             item.job = try await reserve(item, key)
             item.state = "accepted"
-            if UserDefaults.standard.bool(forKey:"autoNotes") { item.notes = "queued" }
+            if Receipt.automatic { item.notes = "queued" }
             try save(item)
             return item
         } catch {
@@ -97,15 +102,43 @@ actor Queue {
         guard var item = try list().first(where: { $0.id == id }), !item.terminal,
               !reserving.contains(item.routeHash) else { throw AgentError.invalid }
         item.state = state
+        if ["error","review","cancelled"].contains(state), item.notes != nil { item.notes = "cancelled" }
         try save(item)
         if item.terminal { try cleanup() }
     }
 
     func notes(_ id: UUID, _ state: String) throws {
-        guard var item = try list().first(where: { $0.id == id }), item.state == "ready"
+        guard var item = try list().first(where: { $0.id == id }), item.job != nil,
+              !["error","review","cancelled"].contains(item.state)
         else { throw AgentError.invalid }
         item.notes = state
         try save(item)
+    }
+
+    func markBadge(_ id: UUID) throws {
+        guard var item = try list().first(where: { $0.id == id }) else { throw AgentError.invalid }
+        item.badgeReady = true
+        try save(item)
+    }
+
+    // Only delay the PUT acknowledgement. Upload and recognition are already running.
+    func waitForBadge(_ receipt: Receipt, timeout: Duration = .seconds(20)) async {
+        guard receipt.notes == "queued" else { return }
+        let deadline = ContinuousClock.now + timeout
+        while !Task.isCancelled, ContinuousClock.now < deadline,
+              let item = try? list().first(where: { $0.id == receipt.id }),
+              item.badgeReady != true, ["queued","running"].contains(item.notes ?? "") {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    func waitForVideo(_ id: UUID) async throws {
+        while let item = try list().first(where: { $0.id == id }), item.notes == "waiting" {
+            try Task.checkCancellation()
+            if item.state == "ready" { return }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        throw AgentError.invalid
     }
 
     // Only on startup or after terminal transitions. Never follow a user-provided path.
@@ -113,8 +146,8 @@ actor Queue {
         let fs = FileManager.default
         let items = try list()
         if startup {
-            for item in items where item.state == "ready" && ["queued","running"].contains(item.notes ?? "") {
-                try notes(item.id, "retry")
+            for item in items where ["queued","running","waiting"].contains(item.notes ?? "") {
+                try notes(item.id, item.terminal ? "retry" : "queued")
             }
         }
         for item in items where item.terminal || (startup && item.job == nil) {

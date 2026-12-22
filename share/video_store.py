@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS video_assets(
  video_id TEXT PRIMARY KEY, title TEXT NOT NULL, size INTEGER NOT NULL,
  created REAL NOT NULL, provider_id TEXT UNIQUE, ready REAL, duration REAL,
  versions_size INTEGER, embed_id TEXT, deleted REAL);
+CREATE TABLE IF NOT EXISTS video_badges(
+ video_id TEXT PRIMARY KEY, revision TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS video_notes(
  video_id TEXT PRIMARY KEY, revision TEXT NOT NULL, body TEXT);
 CREATE TABLE IF NOT EXISTS video_note_drafts(
@@ -343,6 +345,8 @@ class Videos:
         now = self.clock()
         with self.store._connect() as db:
             db.execute("DELETE FROM video_sessions WHERE last<?", (now - 86400,))
+            db.execute("DELETE FROM video_badges WHERE video_id IN "
+                       "(SELECT video_id FROM video_uploads WHERE state IN ('review','error','cancelled'))")
             db.execute("DELETE FROM video_note_drafts WHERE updated<?", (now-86400,))
             db.execute("DELETE FROM landing_grants WHERE until_ts<=?", (now,))
             db.execute("""DELETE FROM video_progress WHERE link_id IN (
@@ -371,6 +375,30 @@ class Videos:
                 self.reconcile(row[0])
             except (OSError, ValidationError, self.provider.ProviderError):
                 continue
+
+    def badge(self, device, job, data):
+        """A MacShot upload can supply a card before the provider finishes encoding."""
+        from .video_notes import validate_badge
+
+        title, description = validate_badge(data)
+        with self.store._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                f"SELECT * FROM {JOIN} WHERE job_id=? AND device=? AND source='macshot' "
+                "AND deleted IS NULL AND state IN ('uploading','processing','ready')",
+                (job, device),
+            ).fetchone()
+            require(row)
+            vid = row["video_id"]
+            require(db.execute(
+                "SELECT 1 FROM video_links WHERE video_id=? AND revoked IS NULL "
+                "AND (expires IS NULL OR expires>?)", (vid, self.clock()),
+            ).fetchone())
+            require(not db.execute("SELECT 1 FROM video_notes WHERE video_id=?", (vid,)).fetchone())
+            if db.execute("INSERT OR IGNORE INTO video_badges VALUES(?,?,?,?)",
+                          (vid, uid(), title, description)).rowcount:
+                audit.record(db, operation="video.badge", target_type="video", target_id=vid)
+            return {"saved": True}
 
     def annotate(self, device, job, data, *, update=False):
         from .video_notes import save
@@ -498,6 +526,7 @@ class Videos:
                         "UPDATE video_uploads SET state='cancelled',ticket=NULL WHERE video_id=?",
                         (target,),
                     )
+                    db.execute("DELETE FROM video_badges WHERE video_id=?", (target,))
                     db.execute("DELETE FROM video_notes WHERE video_id=?", (target,))
                     db.execute("DELETE FROM video_note_drafts WHERE video_id=?", (target,))
                     db.execute("DELETE FROM landing_players WHERE video_id=?", (target,))

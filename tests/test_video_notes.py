@@ -63,3 +63,31 @@ def test_atomic_visible_only_to_active_viewers(videos, page):
 def test_invalid_notes(change):
     with pytest.raises(ValidationError):
         validate(json.dumps(dict(NOTES, **change)), 100)
+
+
+def test_macshot_badge_before_encoding(videos, page):
+    _, web, app, _ = page
+    card = dict(title="Ранняя карточка", description="Описание тестового ролика")
+    key = "abcdefghijklmno1234567890123" * 2
+    job = videos.reserve("mac", "macshot", dict(meta(), key=key, sha256="a"*64))
+    jid = job["job_id"]
+    for device, target, data in [("other", jid, card), ("a", web["job_id"], card),
+                                 ("mac", jid, dict(card, title="https://invalid.test"))]:
+        with pytest.raises(ValidationError):
+            videos.badge(device, target, data)
+    assert videos.badge("mac", jid, card)["saved"]
+    client = app.test_client()
+
+    def preview():
+        return client.get(f"/v/{key}.mp4", base_url="https://test", headers={"User-Agent":"TelegramBot"}).text
+
+    early = preview()
+    assert card["title"] in early and card["description"] in early and "Обрабатывается" not in early
+    assert "og:image" in early
+    videos.reconcile(jid)
+    videos.annotate("mac", jid, dict(chunk=BODY, revision=REV))
+    with pytest.raises(ValidationError):
+        videos.badge("mac", jid, card)
+    assert NOTES["description"] in preview() and card["title"] not in preview()
+    videos.manage("revoke", job["link_id"])
+    assert NOTES["description"] not in preview()

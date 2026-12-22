@@ -71,13 +71,14 @@ private final class RequestReader {
             guard let end = buffer.range(of: separator),
                   let header = String(data: buffer[..<end.lowerBound], encoding: .ascii) else { throw AgentError.invalid }
             buffer.removeSubrange(..<end.upperBound)
-            _ = try await receiver.receive(LocalPut(header: header, proceed: {
+            let receipt = try await receiver.receive(LocalPut(header: header, proceed: {
                 try await self.send("HTTP/1.1 100 Continue\r\n\r\n")
             }, read: { count in
                 if self.buffer.isEmpty { return try await self.receive(count) }
                 defer { self.buffer = Data() }
                 return self.buffer
             }))
+            if let receipt { await receiver.queue.waitForBadge(receipt) }
         } catch AgentError.videoOnly {
             status = "415 Unsupported Media Type"
             message = "Share принимает только видео"

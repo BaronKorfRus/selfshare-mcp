@@ -52,6 +52,9 @@ def execute(store, base, device, data, *, owner=False, update=False):
     action = data.get("action")
     require(isinstance(action, str))
     service = Videos(store, base, video_provider)
+    if action == "badge":
+        require(not owner)
+        return service.badge(device, identifier(data.get("job_id")), data)
     if action == "notes":
         require(not owner)
         return service.annotate(device, identifier(data.get("job_id")), data, update=update)
